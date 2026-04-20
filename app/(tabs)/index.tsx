@@ -1,98 +1,218 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
+import { Stack } from 'expo-router';
+import React, { useEffect, useState } from 'react';
+import {
+  KeyboardAvoidingView,
+  Platform,
+  SafeAreaView,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Link } from 'expo-router';
 
-export default function HomeScreen() {
-  return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
-            />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
-
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
-  );
+interface CellData {
+  isBomb: boolean;
+  neighborCount: number;
 }
 
+const App = () => {
+  const [numRowsCols, setNumRowsCols] = useState<number>(10);
+  const [numBombs, setNumBombs] = useState<number>(20); 
+  const [inputSize, setInputSize] = useState<string>('10');
+  const [inputBombs, setInputBombs] = useState<string>('20');
+  const [grid, setGrid] = useState<CellData[]>([]);
+
+  const generateMinesweeperBoard = (size: number, bombsCount: number): CellData[] => {
+    let newGrid: CellData[] = Array.from({ length: size * size }, () => ({
+      isBomb: false,
+      neighborCount: 0,
+    }));
+
+    let placedBombs = 0;
+    while (placedBombs < Math.min(bombsCount, size * size)) {
+      const randomIndex = Math.floor(Math.random() * newGrid.length);
+      if (!newGrid[randomIndex].isBomb) {
+        newGrid[randomIndex].isBomb = true;
+        placedBombs++;
+      }
+    }
+
+    
+    for (let i = 0; i < newGrid.length; i++) {
+      if (newGrid[i].isBomb) continue;
+
+      const row = Math.floor(i / size);
+      const col = i % size;
+      let count = 0;
+
+      
+      for (let dr = -1; dr <= 1; dr++) {
+        for (let dc = -1; dc <= 1; dc++) {
+          const newRow = row + dr;
+          const newCol = col + dc;
+
+          if (newRow >= 0 && newRow < size && newCol >= 0 && newCol < size) {
+            const neighborIndex = newRow * size + newCol;
+            if (newGrid[neighborIndex].isBomb) {
+              count++;
+            }
+          }
+        }
+      }
+      newGrid[i].neighborCount = count;
+    }
+    return newGrid;
+  };
+
+  const handleRegenerate = () => {
+    const newSize = parseInt(inputSize, 10);
+    const newBombCount = parseInt(inputBombs, 10);
+    
+    if (!isNaN(newSize) && newSize > 0) {
+      setNumRowsCols(newSize);
+      setNumBombs(newBombCount);
+      setGrid(generateMinesweeperBoard(newSize, newBombCount));
+    }
+  };
+
+  useEffect(() => {
+    setGrid(generateMinesweeperBoard(numRowsCols, numBombs));
+  }, []);
+
+  const cellSize = 40; 
+
+  return (
+    <>
+      <Stack.Screen options={{ headerShown: false }} />
+      <SafeAreaView style={styles.appContainer}>
+        <KeyboardAvoidingView
+          style={{ flex: 1 }}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+          <View style={styles.appHeader}>
+            <Text style={styles.appTitle}>Baker Semi Finals Part 2 ADV102</Text>
+          </View>
+
+          <View style={styles.mainContent}>
+            <ScrollView centerContent contentContainerStyle={styles.gridOuterContainer}>
+              <View
+                style={[
+                  styles.gridContainer,
+                  { width: numRowsCols * cellSize },
+                ]}>
+                {grid.map((cell, index) => (
+                  <View
+                    key={index}
+                    style={[styles.cell, { width: cellSize, height: cellSize }]}>
+                    <Text style={styles.cellText}>
+                      {cell.isBomb ? '💣' : cell.neighborCount > 0 ? cell.neighborCount : ''}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            </ScrollView>
+
+            <View style={styles.controlSection}>
+              <Text style={styles.controlLabel}>Enter number of Row and Columns:</Text>
+              <TextInput
+                style={styles.inputBox}
+                keyboardType="numeric"
+                value={inputSize}
+                onChangeText={setInputSize}
+              />
+
+              <Text style={styles.controlLabel}>Enter number of Bombs:</Text>
+              <TextInput
+                style={styles.inputBox}
+                keyboardType="numeric"
+                value={inputBombs}
+                onChangeText={setInputBombs}
+              />
+
+              <TouchableOpacity style={styles.button} onPress={handleRegenerate}>
+                <Text style={styles.buttonText}>REGENERATE</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+    </>
+  );
+};
+
 const styles = StyleSheet.create({
-  titleContainer: {
-    flexDirection: 'row',
+  appContainer: {
+    flex: 1,
+    backgroundColor: '#f157ff',
+  },
+  appHeader: {
+    height: 50,
+    backgroundColor: '#f593fa',
+    justifyContent: 'center',
+    paddingHorizontal: 15,
+    elevation: 2,
+  },
+  appTitle: {
+    fontSize: 20,
+    fontFamily: 'Chalkboard SE',
+    fontWeight: 'bold',
+  },
+  mainContent: {
+    flex: 1,
+  },
+  gridOuterContainer: {
+    paddingVertical: 20,
     alignItems: 'center',
-    gap: 8,
   },
-  stepContainer: {
-    gap: 8,
-    marginBottom: 8,
+  gridContainer: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    borderWidth: 13,
+    borderColor: '#3d0d3b',
+    backgroundColor: 'white',
   },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
+  cell: {
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 0.5,
+    borderColor: '#ddd',
+  },
+  cellText: {
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  controlSection: {
+    padding: 20,
+    backgroundColor: '#f4b8fc',
+  },
+  controlLabel: {
+    fontSize: 16,
+    marginBottom: 5,
+  },
+  inputBox: {
+    backgroundColor: '#ff84ea',
+    height: 40,
+    borderRadius: 5,
+    borderWidth: 1,
+    borderColor: '#999999',
+    textAlign: 'center',
+    marginBottom: 15,
+  },
+  button: {
+    backgroundColor: '#502752',
+    height: 45,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderRadius: 4,
+  },
+  buttonText: {
+    color: 'white',
+    fontFamily: 'Chalkboard SE',
+    fontWeight: 'bold',
+    fontSize: 16,
   },
 });
+
+export default App;
